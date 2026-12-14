@@ -1,0 +1,35 @@
+name: wiki-eis
+
+# De wiki van de suite staat in novachat (docs/wiki/). Verandert hier iets, dan zegt de
+# PR-tekst waar de wiki is bijgewerkt of waarom dat niet hoeft. Proef: scripts/wiki-eis.proef.mjs.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  wiki-eis:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Proef van de check
+        run: node --test scripts/wiki-eis.proef.mjs
+      - name: Wiki bijgewerkt of reden gegeven?
+        env:
+          # Tekst van buiten alleen via env, nooit in het script: dat zou injectie zijn.
+          BASIS: ${{ github.base_ref }}
+          PR_TEKST: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          git diff --name-only "origin/${BASIS}...HEAD" | node scripts/wiki-eis.mjs
